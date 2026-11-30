@@ -11,57 +11,33 @@ Implement filter plugins for control purposes as [ros/filters](https://github.co
 
 ## Gravity compensation filter
 
-This filter implements an algorithm compensating for the gravity forces acting at the center of gravity (CoG) of a known mass, computed at a `sensor_frame` and applied to a `data_in` wrench.
-
-The filter relies on tf2, and might fail if transforms are missing.
-
-Note that, for convenience, the filter can perform additional frame changes if data_out frame id is given.
+Subtract the weight of a known payload and the torque it exerts about the sensor origin. A missing tf2 transform makes the update fail.
 
 ### GC: Required parameters
 
-* `world_frame` (&Rscr;<sub>w</sub>): frame in which the `CoG.force` is represented.
-* `sensor_frame` (&Rscr;<sub>s</sub>): frame in which the `CoG.pos` is defined
-* `CoG.pos` (p<sub>s</sub>): position of the CoG of the mass the filter should compensate for
-* `CoG.force` (g<sub>w</sub>): constant (but updatable) force of gravity at the Cog (typically m.G), defined along axes of the `world_frame`
+| Parameter | Meaning |
+| --- | --- |
+| `world_frame`, `CoG.force` | Frame and updatable gravity-force vector $g_w$ (N). Gravity may point along any axis. |
+| `sensor_frame`, `CoG.pos` | Computation frame and vector $p_s$ (m) from its origin to the payload's center of gravity. |
 
 ### GC: Algorithm
 
-Given
+```mermaid
+flowchart TD
+    I["Input wrench, e.g. at the sensor flange"] --> W["Transform force and torque to the sensor frame"]
+    G["Gravity force in the world frame"] --> R["Rotate the force into the sensor frame"]
+    W --> S["Subtract payload force and its torque about the sensor origin"]
+    R --> S
+    S --> O["Transform the corrected wrench to the output frame"]
+```
 
-* above-required parameters,  &Rscr;<sub>w</sub>, &Rscr;<sub>s</sub>, p<sub>s</sub>, g<sub>w</sub>
-* `data_in`, a wrench &Fscr;<sub>i</sub> = {f<sub>i</sub>, &tau;<sub>i</sub>} represented in the `data_in` frame &Rscr;<sub>i</sub>
-* access to tf2 homogeneous transforms:
-  * T<sub>si</sub> from &Rscr;<sub>i</sub> to &Rscr;<sub>s</sub>
-  * T<sub>sw</sub> from &Rscr;<sub>w</sub> to &Rscr;<sub>s</sub>
-  * T<sub>os</sub> from &Rscr;<sub>s</sub> to &Rscr;<sub>o</sub>
+In the sensor frame, let $f_s$ and $\tau_s$ be the measured force and torque. The world-to-sensor rotation $R_{sw}$ gives
 
-Compute `data_out` compensated wrench &Fscr;c<sub>o</sub> = {fc<sub>o</sub>, &tau;c<sub>o</sub>} represented in the `data_out` frame &Rscr;<sub>o</sub> if given, or the `data_in` frame &Rscr;<sub>i</sub> otherwise, with equations:
+$$
+g_s=R_{sw}g_w,\qquad f_c=f_s-g_s,\qquad \tau_c=\tau_s-p_s\times g_s.
+$$
 
-&Fscr;c<sub>o</sub> = T<sub>os</sub>.&Fscr;c<sub>s</sub>,
-
-
-with &Fscr;c<sub>s</sub> = {fc<sub>s</sub>, &tau;c<sub>s</sub>}  the compensated wrench in `sensor_frame` (common frame for computation)
-
-and,
-
-fc<sub>s</sub> = f<sub>s</sub> - T<sub>sw</sub>g<sub>w</sub>
-
-its force  and,
-
-&tau;c<sub>s</sub> = &tau;<sub>s</sub> - p<sub>s</sub> x (T<sub>sw</sub>g<sub>w</sub>)
-
-its torque, and
-
-&Fscr;<sub>s</sub>  = T<sub>si</sub>.&Fscr;<sub>i</sub> = {f<sub>s</sub>, &tau;<sub>s</sub>}
-
-the full transform of the input wrench &Fscr;<sub>i</sub> to sensor frame &Rscr;<sub>s</sub>
-
-Remarks :
-* a full vector is used for gravity force, to not impose gravity to be only along z of `world_frame`.
-* `data_in` frame is usually equal to `sensor_frame`, but could be different since measurement of wrench might occur in another frame. E.g.: measurements are at the **FT sensor flange** = `data_in` frame, but CoG is given in **FT sensor base** = `sensor_frame` (=frame to which it is mounted on the robot), introducing an offset (thickness of the sensor) to be accounted for.
-* `data_out` frame is usually `data_in` frame, but for convenience, can be set to any other useful frame. E.g.: wrench expressed in a `control_frame` like the center of a gripper.
-* T<sub>sw</sub> will only rotate the g<sub>w</sub> vector, because gravity is a field applied everywhere, and not a wrench (no torque should be induced by transforming from &Rscr;<sub>w</sub> to &Rscr;<sub>s</sub>).
-
+The two wrench transforms account for offsets between origins, such as flange to sensor base. Gravity uses rotation alone. The output defaults to the input frame unless another frame (such as the gripper center) is supplied.
 
 ## Low Pass filter
 
