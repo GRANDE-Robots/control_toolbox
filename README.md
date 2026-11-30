@@ -6,6 +6,13 @@
 
 This package contains several C++ classes and filter plugins useful in writing controllers.
 
+```mermaid
+flowchart TD
+    E["Tracking error and time step"] --> P["PID · proportional, integral and derivative terms"]
+    G["Configured gains and anti-windup"] --> P
+    P --> U["Control command for the calling controller"]
+```
+
 See the documentation of [ros2_control](http://control.ros.org) and release infos on [index.ros.org](http://index.ros.org/p/control_toolbox).
 
 ## Contributing
@@ -25,3 +32,5 @@ ROS2 Distro | Branch | Build status | Documentation | Package build
 ## Acknowledgements
 
 The project has received major contributions from companies and institutions [listed on control.ros.org](https://control.ros.org/rolling/doc/acknowledgements/acknowledgements.html)
+
+For changes to this fork’s guides, follow the [GRANDE documentation guide](https://github.com/GRANDE-Robots/grande/blob/ros2/grande/docs/documentation.md).
